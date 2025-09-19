@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目管理系统</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea { width: 100%; max-width: 400px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { background-color: #4CAF50; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px; margin-bottom: 10px; }
+        button:hover { background-color: #45a049; }
+        .result { margin-top: 20px; padding: 10px; background-color: #f9f9f9; border-radius: 4px; }
+        .error { background-color: #ffebee; color: #c62828; }
+        .success { background-color: #e8f5e8; color: #2e7d2e; }
+        .section { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
+        .section h3 { margin-top: 0; color: #333; }
+    </style>
+</head>
+<body>
+    <h1>项目管理系统</h1>
+
+    <!-- 公共配置 -->
+    <div class="section">
+        <h3>公共配置</h3>
+        <div class="form-group">
+            <label for="appToken">APP_TOKEN:</label>
+            <input type="text" id="appToken" placeholder="输入你的APP_TOKEN">
+        </div>
+
+        <div class="form-group">
+            <label for="personalBaseToken">PERSONAL_BASE_TOKEN:</label>
+            <input type="text" id="personalBaseToken" placeholder="输入你的PERSONAL_BASE_TOKEN">
+        </div>
+
+        <div class="form-group">
+            <label for="loginTableId">登录用TABLE_ID:</label>
+            <input type="text" id="loginTableId" placeholder="用于登录的 TABLE_ID">
+        </div>
+
+        <button onclick="in3Login()">IN3登录</button>
+    </div>
+
+    <!-- 项目回款 -->
+    <div class="section">
+        <h3>项目回款表同步与更新</h3>
+        <div class="form-group">
+            <label for="paymentTableId">项目回款TABLE_ID:</label>
+            <input type="text" id="paymentTableId" placeholder="项目回款表的 TABLE_ID">
+        </div>
+        <button onclick="projectPayment()">项目回款同步</button>
+    </div>
+
+    <!-- 同步i项目信息 -->
+    <div class="section">
+        <h3>同步i项目信息</h3>
+        <div class="form-group">
+            <label for="syncTableId">同步目标TABLE_ID:</label>
+            <input type="text" id="syncTableId" placeholder="同步i项目信息的目标 TABLE_ID">
+        </div>
+        <button onclick="syncIProgram()">同步i项目信息</button>
+    </div>
+
+    <!-- 监听i项目 -->
+    <div class="section">
+        <h3>监听i项目</h3>
+        <div class="form-group">
+            <label for="sourceTableId">源表TABLE_ID:</label>
+            <input type="text" id="sourceTableId" placeholder="源表的 TABLE_ID">
+        </div>
+        <div class="form-group">
+            <label for="targetTableId">目标表TABLE_ID:</label>
+            <input type="text" id="targetTableId" placeholder="目标表的 TABLE_ID">
+        </div>
+        <button onclick="syncProjectRecords()">监听i项目</button>
+    </div>
+
+    <!-- 更新i项目 -->
+    <div class="section">
+        <h3>更新i项目</h3>
+        <div class="form-group">
+            <label for="updateTableId">更新队列TABLE_ID:</label>
+            <input type="text" id="updateTableId" placeholder="项目管理数据上传队列表的 TABLE_ID">
+        </div>
+        <button onclick="updateIProgram()">更新i项目</button>
+    </div>
+
+    <!-- 同步项目任务 -->
+    <div class="section">
+        <h3>同步项目任务</h3>
+        <div class="form-group">
+            <label for="taskTableId">项目任务表TABLE_ID:</label>
+            <input type="text" id="taskTableId" placeholder="项目任务数据表的 TABLE_ID">
+        </div>
+        <button onclick="syncProjectTasks()">同步项目任务</button>
+    </div>
+
+    <div id="result" class="result" style="display: none;"></div>
+
+    <script>
+        function getCreds() {
+            return {
+                APP_TOKEN: document.getElementById('appToken').value,
+                PERSONAL_BASE_TOKEN: document.getElementById('personalBaseToken').value,
+                LOGIN_TABLE_ID: document.getElementById('loginTableId').value
+            };
+        }
+
+        function showResult(message, isError = false) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.className = `result ${isError ? 'error' : 'success'}`;
+            resultDiv.innerText = message;
+        }
+
+        async function makeRequest(url, data) {
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.text();
+
+                if (response.ok) {
+                    showResult(`成功: ${result}`);
+                } else {
+                    showResult(`错误: ${result}`, true);
+                }
+            } catch (error) {
+                showResult(`请求失败: ${error.message}`, true);
+            }
+        }
+
+        async function in3Login() {
+            const creds = getCreds();
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID) {
+                showResult('请填写 APP_TOKEN、PERSONAL_BASE_TOKEN 和登录用 TABLE_ID', true);
+                return;
+            }
+            await makeRequest('/in3login', creds);
+        }
+
+        async function projectPayment() {
+            const creds = getCreds();
+            const paymentTableId = document.getElementById('paymentTableId').value;
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID || !paymentTableId) {
+                showResult('请填写所有必要字段', true);
+                return;
+            }
+            await makeRequest('/project_payment', { 
+                ...creds, 
+                TABLE_ID: paymentTableId,
+            });
+        }
+
+        async function syncIProgram() {
+            const creds = getCreds();
+            const syncTableId = document.getElementById('syncTableId').value;
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID || !syncTableId) {
+                showResult('请填写所有必要字段', true);
+                return;
+            }
+            await makeRequest('/sync_i_program', { 
+                ...creds, 
+                TABLE_ID: syncTableId,
+            });
+        }
+
+        async function syncProjectRecords() {
+            const creds = getCreds();
+            const sourceTableId = document.getElementById('sourceTableId').value;
+            const targetTableId = document.getElementById('targetTableId').value;
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID || !sourceTableId || !targetTableId) {
+                showResult('请填写所有必要字段', true);
+                return;
+            }
+            await makeRequest('/sync_project_records', { 
+                ...creds, 
+                TABLE_ID1: sourceTableId,
+                TABLE_ID2: targetTableId,
+            });
+        }
+
+        async function updateIProgram() {
+            const creds = getCreds();
+            const updateTableId = document.getElementById('updateTableId').value;
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID  || !updateTableId) {
+                showResult('请填写所有必要字段', true);
+                return;
+            }
+            await makeRequest('/update_i_program', { 
+                ...creds, 
+                TABLE_ID: updateTableId,
+            });
+        }
+
+        async function syncProjectTasks() {
+            const creds = getCreds();
+            const taskTableId = document.getElementById('taskTableId').value;
+            if (!creds.APP_TOKEN || !creds.PERSONAL_BASE_TOKEN || !creds.LOGIN_TABLE_ID || !taskTableId) {
+                showResult('请填写所有必要字段', true);
+                return;
+            }
+            await makeRequest('/sync_project_tasks', { 
+                ...creds, 
+                TASK_TABLE_ID: taskTableId,
+            });
+        }
+    </script>
+</body>
+</html>
